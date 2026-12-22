@@ -1,28 +1,34 @@
 <p align="center"><img src="logo.svg" width="88" height="88" alt=""></p>
 
-# File Share · 文件分享
+# File Share
 
-自托管的临时文件分享服务。通过内网管理页或 SSH 上传一个文件，得到下载链接、二维码和可选的四位取件码。收件人使用浏览器即可下载，无需注册。
+**English** · [简体中文](README.zh-CN.md)
 
-适合临时传递安装包、压缩包和普通文档。持有链接的人都能下载文件，请勿上传签名密钥、密码或其他敏感资料。
+File Share is a self-hosted service for sharing files that expire. Upload a file from the admin page on your local network or over SSH. Send the recipient a download link, show them a QR code, or give them a four-letter pickup code to enter in a browser. They don't need an account.
 
-## 分享规则
+Use it for app builds, archives, and everyday documents. Anyone with the link can download the file. Keep signing keys, passwords, and other sensitive data off the service.
 
-| 项目 | 规则 |
+The web interface and command-line prompts are in Simplified Chinese.
+
+## Sharing limits
+
+| Setting | Behavior |
 | --- | --- |
-| 有效期 | 默认 24 小时，可选 1 小时或 7 天 |
-| 取件码 | 4 位小写英文字母，30 分钟有效，可禁用 |
-| 下载次数 | 每份分享最多完整下载 10 次，所有入口共用 |
-| 存储 | 单文件最多 100 MiB，合计 5 GiB，同时接受一个上传 |
-| 清理 | 到期或用完次数即停止新下载，启动时及每 10 分钟清理一次。管理页可立即删除 |
+| Lifetime | 24 hours by default. Choose 1 hour or 7 days instead. |
+| Pickup code | Four lowercase letters, valid for 30 minutes. Optional. |
+| Downloads | Up to 10 complete downloads per share across all access methods. |
+| Storage | 100 MiB per file, 5 GiB total. One upload at a time. |
+| Cleanup | New downloads stop as soon as a share expires or reaches its limit. The service removes expired files at startup and every 10 minutes. You can delete a share immediately from the admin page. |
 
-服务合并同一分享、相同来源 IP 和浏览器标识的分段请求，去除重叠区间。成功写出覆盖整个文件的数据才计一次。切换网络或下载工具可能导致进度无法合并。下载次数无法限制重复请求部分内容产生的带宽消耗。
+For each share, the server merges overlapping byte ranges from the same IP address and user agent. It counts one download when it has successfully written every byte of the file. Switching networks or download clients can prevent the server from matching resumed requests. The download limit does not cap bandwidth used by repeated requests for partial content.
 
-## 部署
+## Deployment
 
-单台 Linux 主机即可运行。服务使用 Go、SQLite 和 systemd，网页和图标编译进可执行文件。需要 Go 1.26、启用 CGO 的 C 编译器、`/usr/bin/qrencode`、Python 3 和支持 `LoadCredential` 的 systemd。以下命令在项目根目录运行。
+File Share runs on a single Linux host using Go, SQLite, and systemd. The binary includes the web pages and icons.
 
-### 1. 构建并安装
+You need Go 1.26 with CGO enabled, a C compiler, `/usr/bin/qrencode`, Python 3, and a version of systemd that supports `LoadCredential`. Run the following commands from the repository root.
+
+### 1. Build and install
 
 ```sh
 go mod verify
@@ -32,9 +38,9 @@ sudo install -m 0755 file-share file-send file-share-passwd /usr/local/bin/
 sudo install -m 0644 file-share.service /etc/systemd/system/
 ```
 
-### 2. 首次配置
+### 2. Configure the first installation
 
-以下步骤只需在首次安装时执行。升级时保留已有配置和密码。
+Run this step once. Keep your existing configuration and password when upgrading.
 
 ```sh
 sudo install -d -m 0700 /etc/file-share
@@ -42,15 +48,15 @@ sudo install -m 0600 config.example.json /etc/file-share/config.json
 sudoedit /etc/file-share/config.json
 ```
 
-将 [示例配置](config.example.json) 中的值换成自己的部署信息。
+Replace the values in the [example configuration](config.example.json) with your deployment settings.
 
-| 配置项 | 示例 | 说明 |
+| Key | Example | Description |
 | --- | --- | --- |
-| `public_url` | `https://files.example.com` | 对外下载站的 HTTPS 地址，不带子路径 |
-| `admin_addr` | `10.0.0.10:4101` | 本机私有 IPv4 或回环地址和端口。浏览器必须使用配置中的地址访问 |
-| `lan_cidr` | `10.0.0.0/24` | 允许访问管理端的可信网段，须包含管理端地址 |
+| `public_url` | `https://files.example.com` | Public HTTPS origin for downloads, without a path. |
+| `admin_addr` | `10.0.0.10:4101` | Private or loopback IPv4 address and port on the server. Use this exact address and port in your browser. |
+| `lan_cidr` | `10.0.0.0/24` | Trusted network allowed to access the admin page. It must include the admin address. |
 
-设置管理密码并启动服务。用户名为 `admin`，交互输入密码时不会回显。`file-share-passwd` 会保存密码并自动启动或重启服务。
+Set a password for the `admin` account. The `file-share-passwd` command prompts twice without echoing your input, saves the password, and starts or restarts the service.
 
 ```sh
 sudo systemctl daemon-reload
@@ -59,23 +65,23 @@ sudo /usr/local/bin/file-share-passwd
 sudo systemctl status file-share.service
 ```
 
-### 3. 接入下载域名
+### 3. Connect your download domain
 
-把下载域名通过同机 Cloudflare Tunnel 或反向代理指向 `http://127.0.0.1:4100`，开启 HTTP 到 HTTPS 跳转，保留路径、查询参数和 Range 请求。不要缓存下载响应，也不要向公网发布管理端。
+On the same host, point a Cloudflare Tunnel or reverse proxy at `http://127.0.0.1:4100`. Redirect HTTP to HTTPS and preserve paths, query strings, and Range requests. Disable caching for downloads. Keep the admin endpoint off the public internet.
 
-取件码提交限制为每个 IP 每分钟 5 次、全站每分钟 60 次。IPv6 按 /64 统计。服务信任本机代理传入的 `CF-Connecting-IP`。自建代理需覆盖此头并填写可信客户端 IP，不能直接转发用户提供的值。缺少此头时，取件请求会共用一个限流额度。
+The pickup page accepts up to five code submissions per IP address per minute and 60 per minute across the site. IPv6 clients share a limit per /64. The service trusts the `CF-Connecting-IP` header from the local proxy. If you run your own proxy, overwrite that header with the verified client IP. Without the header, all clients share a single per-IP allowance.
 
-### 4. 验证部署
+### 4. Verify the deployment
 
-在可信局域网用浏览器打开管理地址，例如 `http://10.0.0.10:4101/`。使用 `admin` 登录并上传测试文件。用另一台设备访问下载域名，输入取件码，确认文件内容一致。管理页删除分享后，原链接应返回 HTTP 404。
+From the trusted network, open the admin address, for example `http://10.0.0.10:4101/`. Sign in as `admin` and upload a test file. On another device, open the download site, enter the pickup code, and verify the downloaded file. Delete the share from the admin page and confirm that the original link returns HTTP 404.
 
-管理页使用 HTTP Basic 认证，局域网内传输未加密。仅在可信网络使用，或绑定回环地址并通过 SSH 访问。
+The admin page uses HTTP Basic authentication over an unencrypted connection. Use it only on a trusted network, or bind it to loopback and access it over SSH.
 
-## 命令行上传
+## Command-line uploads
 
-服务器上可用 `sudo /usr/local/bin/file-send ./example.zip`。远程客户端需要 Python 3 和 OpenSSH，服务端 SSH 账号须有权读取 `/etc/file-share/` 中的配置和密码并运行上传命令。
+On the server, run `sudo /usr/local/bin/file-send ./example.zip`. Remote clients need Python 3 and OpenSSH. The SSH account on the server must be able to read the configuration and password in `/etc/file-share/` and run the upload command.
 
-在客户端将 `file-send` 放进命令搜索路径。设置 `FILE_SHARE_SSH` 为已配置的 SSH 别名或 `user@host`，无需把服务端密码复制到客户端。
+On the client, install `file-send` on your path. Set `FILE_SHARE_SSH` to an existing SSH alias or `user@host`. The admin password stays on the server.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -88,15 +94,15 @@ file-send ./example.zip --ttl 1h --no-code
 file-send ./document.pdf --ttl 7d
 ```
 
-命令输出文件名、大小、下载地址、到期时间、可选取件码和 SHA-256 校验值。要长期使用 SSH 别名，可在本机的 Shell 配置中保存环境变量。
+The command prints the file name, size, download URL, expiration time, optional pickup code, and SHA-256 checksum. To reuse the SSH target in future sessions, add the `FILE_SHARE_SSH` export to your shell configuration.
 
-## 维护与数据
+## Maintenance and data
 
-- 修改密码用 `sudo /usr/local/bin/file-share-passwd`。密码至少 8 个字符，首尾不能有空白。
-- 升级时重新构建和安装，执行 `sudo systemctl daemon-reload` 和 `sudo systemctl restart file-share`。重启可能中断传输。
-- 上传文件在 `/var/lib/file-share/objects/`，SQLite 数据库在 `/var/lib/file-share/shares.db`。数据库含访问链接标识、取件码、校验值、计数和分段进度。保护好配置、数据库和备份。
-- 提交代码前运行 `go test ./...` 和 `go vet ./...`。请勿在提交、Issue 或日志中包含真实地址、凭据、下载链接和取件码。
+- **Change the password** with `sudo /usr/local/bin/file-share-passwd`. Use at least eight characters with no leading or trailing whitespace.
+- **Upgrade** by rebuilding and installing the files, then running `sudo systemctl daemon-reload` and `sudo systemctl restart file-share`. Restarting can interrupt active transfers.
+- **Protect your data.** Uploaded files live in `/var/lib/file-share/objects/`. The SQLite database at `/var/lib/file-share/shares.db` contains link tokens, pickup codes, checksums, download counts, and partial download progress. Protect the configuration, database, and backups.
+- **Before contributing**, run `go test ./...` and `go vet ./...`. Keep deployment addresses, credentials, download links, and pickup codes out of commits, issues, and logs.
 
-## 许可证
+## License
 
-[MIT](LICENSE)。SQLite 驱动 [go-sqlite3](https://github.com/mattn/go-sqlite3) 的许可声明见 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)。
+[MIT](LICENSE). See [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) for the license of the [go-sqlite3](https://github.com/mattn/go-sqlite3) driver.
