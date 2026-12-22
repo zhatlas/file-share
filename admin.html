@@ -33,7 +33,7 @@ img{width:144px;height:144px;image-rendering:pixelated}
 <body><main>
 <h1><img src="/logo.svg" alt="">文件分享</h1>
 <form>
-<label id="drop"><b>拖入一个文件，或点击选择</b><br><small>单个文件最多 100 MiB，完整下载 10 次后失效</small>
+<label id="drop"><b>拖入一个文件，或点击选择</b><br><small>单个文件最多 200 MiB，完整下载 10 次后失效</small>
 <input type="file" required></label>
 <div class="controls">
 <label>链接有效期 <select><option value="1h">1 小时</option><option value="24h" selected>24 小时</option><option value="7d">7 天</option></select></label>
@@ -102,7 +102,7 @@ async function refresh(){
 get('form').onsubmit=async e=>{
   e.preventDefault()
   const data=file.files[0]
-  if(data.size>100*1024*1024){statusBox.textContent='文件超过 100 MiB';return}
+  if(data.size>200*1024*1024){statusBox.textContent='文件超过 200 MiB';return}
   get('#send').disabled=true
   statusBox.textContent='正在上传…'
   try{

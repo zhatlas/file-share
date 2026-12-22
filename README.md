@@ -17,7 +17,7 @@ The web interface and command-line prompts are in Simplified Chinese.
 | Lifetime | 24 hours by default. Choose 1 hour or 7 days instead. |
 | Pickup code | Four lowercase letters, valid for 30 minutes. Optional. |
 | Downloads | Up to 10 complete downloads per share across all access methods. |
-| Storage | 100 MiB per file, 5 GiB total. One upload at a time. |
+| Storage | 200 MiB per file, 5 GiB total. One upload at a time. |
 | Cleanup | New downloads stop as soon as a share expires or reaches its limit. The service removes expired files at startup and every 10 minutes. You can delete a share immediately from the admin page. |
 
 For each share, the server merges overlapping byte ranges from the same IP address and user agent. It counts one download when it has successfully written every byte of the file. Switching networks or download clients can prevent the server from matching resumed requests. The download limit does not cap bandwidth used by repeated requests for partial content.

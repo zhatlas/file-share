@@ -23,8 +23,8 @@ args = parser.parse_args()
 path = Path(args.file)
 size = args.stdin_size
 if size is None:
-    if not path.is_file() or path.stat().st_size > 100 * 1024**2:
-        parser.error("请选择不超过 100 MiB 的普通文件")
+    if not path.is_file() or path.stat().st_size > 200 * 1024**2:
+        parser.error("请选择不超过 200 MiB 的普通文件")
     size = path.stat().st_size
     if not password_file.exists():
         target = os.environ.get("FILE_SHARE_SSH")

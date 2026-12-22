@@ -32,7 +32,7 @@ import (
 )
 
 const (
-	maxFile      = 100 << 20
+	maxFile      = 200 << 20
 	maxTotal     = 5 << 30
 	maxDownloads = 10
 )
