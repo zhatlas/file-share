@@ -1,0 +1,34 @@
+#!/usr/bin/python3 -I
+import getpass
+import os
+import subprocess
+import sys
+import tempfile
+import warnings
+from pathlib import Path
+
+password_file = Path("/etc/file-share/password")
+if os.geteuid() != 0:
+    sys.exit("请以 root 身份运行。")
+if not sys.stdin.isatty() or len(sys.argv) != 1:
+    sys.exit("请在交互式终端运行 file-share-passwd，不要在命令行中填写密码。")
+
+warnings.simplefilter("error", getpass.GetPassWarning)
+try:
+    password = getpass.getpass("请输入 admin 新密码（至少 8 个字符）：")
+    if len(password) < 8 or password != password.strip():
+        sys.exit("密码至少需要 8 个字符，首尾不能有空白。密码未修改。")
+    if password != getpass.getpass("请再次输入新密码："):
+        sys.exit("两次输入不一致，密码未修改。")
+except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
+    sys.exit("\n已取消，密码未修改。")
+
+with tempfile.TemporaryDirectory(dir=password_file.parent) as directory:
+    new = Path(directory) / "password"
+    os.umask(0o077)
+    new.write_text(password + "\n", encoding="utf-8")
+    os.replace(new, password_file)
+
+if subprocess.run(["/usr/bin/systemctl", "restart", "file-share.service"]).returncode:
+    sys.exit("新密码已保存，但服务重启失败。请检查 systemctl status file-share。")
+print("管理员密码已更新，文件分享服务已重启。")

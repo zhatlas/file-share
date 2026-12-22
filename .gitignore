@@ -1,0 +1,33 @@
+# Local configuration and credentials
+.env
+.env.*
+config.json
+password
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+.ssh/
+.cloudflared/
+secrets/
+private/
+
+# Runtime data and uploaded files
+objects/
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.bak
+*.apk
+*.aab
+*.zip
+
+# Local builds and tools
+/file-share
+*.test
+coverage.out
+__pycache__/
+.venv/
+.DS_Store

@@ -1,0 +1,5 @@
+{
+  "public_url": "https://files.example.com",
+  "admin_addr": "10.0.0.10:4101",
+  "lan_cidr": "10.0.0.0/24"
+}

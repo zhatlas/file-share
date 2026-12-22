@@ -1,0 +1,29 @@
+[Unit]
+Description=File Share
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/file-share
+DynamicUser=yes
+StateDirectory=file-share
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/file-share
+LoadCredential=password:/etc/file-share/password
+LoadCredential=config.json:/etc/file-share/config.json
+UMask=0077
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

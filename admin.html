@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文件分享 · 管理</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="icon" type="image/svg+xml" href="/logo.svg" sizes="any">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f9;color:#172d42;font:16px/1.6 system-ui,sans-serif}
+main{max-width:780px;margin:4vh auto;padding:0 16px}
+h1{font-size:30px;margin:0 0 18px}h2{font-size:21px;margin:28px 0 10px}
+h1 img{width:38px;height:38px;vertical-align:middle;margin-right:10px;image-rendering:auto}
+form,article{padding:22px;border:1px solid #dae2e9;border-radius:18px;background:white;margin-bottom:16px}
+#drop{display:block;text-align:center;padding:26px 8px;border:2px dashed #74b6aa;background:#f1fbf8;color:#006456;border-radius:12px;cursor:pointer;overflow-wrap:anywhere}
+#drop.over{background:#c7eee5}
+input[type=file]{max-width:100%;margin:10px auto 0;display:block}
+input[type=checkbox]{accent-color:#006c60}
+.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:18px}
+button,select{font:inherit;border:1px solid #cbd7df;border-radius:9px;padding:8px 14px;background:white;color:inherit;cursor:pointer}
+#send{background:#006c60;color:white;margin-left:auto;border-color:#006c60;font-weight:bold}
+button:disabled{opacity:.6}#status{color:#8d3a21}
+article{display:flex;align-items:center;gap:14px;flex-wrap:wrap;overflow-wrap:anywhere}
+article div{flex:1;min-width:min(100%,340px)}
+a{color:#006c60}strong{font-size:19px}
+p,summary,small{color:#526679;font-size:14px;margin:6px 0}
+details{margin:10px 0}summary{cursor:pointer}code{font-size:13px}
+img{width:144px;height:144px;image-rendering:pixelated}
+.remove{color:#a0342e}
+</style>
+</head>
+<body><main>
+<h1><img src="/logo.svg" alt="">文件分享</h1>
+<form>
+<label id="drop"><b>拖入一个文件，或点击选择</b><br><small>单个文件最多 100 MiB，完整下载 10 次后失效</small>
+<input type="file" required></label>
+<div class="controls">
+<label>链接有效期 <select><option value="1h">1 小时</option><option value="24h" selected>24 小时</option><option value="7d">7 天</option></select></label>
+<label><input type="checkbox" checked> 生成 30 分钟取件码</label>
+<button id="send">上传并分享</button>
+</div>
+<div id="status" role="status"></div>
+</form>
+<h2>有效分享</h2>
+<section></section>
+<template>
+<article><div>
+<strong></strong><p></p><a></a><p class="code"></p>
+<details><summary>SHA-256 校验值</summary><code></code></details>
+<button class="copy">复制链接</button> <button class="remove">删除</button>
+</div><img alt="下载二维码"></article>
+</template>
+</main>
+<script>
+const get = selector => document.querySelector(selector)
+const file = get('input[type=file]'), drop = get('#drop'), statusBox = get('#status')
+const date = seconds => new Date(seconds*1000).toLocaleString('zh-CN',{hour12:false})
+drop.ondragover = e => { e.preventDefault(); drop.className='over' }
+drop.ondragleave = () => drop.className=''
+drop.ondrop = e => {
+  e.preventDefault()
+  drop.className=''
+  if(e.dataTransfer.files.length!==1){statusBox.textContent='请一次选择一个文件';return}
+  file.files=e.dataTransfer.files
+  statusBox.textContent=''
+}
+async function request(path, options){
+  const response=await fetch(path,options)
+  if(!response.ok) throw Error(await response.text())
+  return response
+}
+async function refresh(){
+  const files=await (await request('/files')).json()
+  const list=get('section')
+  list.textContent=files.length?'':'暂无有效分享'
+  for(const item of files){
+    const card=get('template').content.firstElementChild.cloneNode(true)
+    const find=selector=>card.querySelector(selector)
+    const path=new URL(item.URL).pathname
+    find('strong').textContent=item.Name
+    find('p').textContent=item.Size.toLocaleString()+' 字节 · 已下载 '+item.Downloads+'/10 次 · '+date(item.Expires)+' 到期'
+    find('a').href=find('a').textContent=item.URL
+    find('code').textContent=item.SHA256
+    find('img').src='/qr'+path
+    find('.code').textContent=item.Code?'取件码 '+item.Code+' · '+date(item.CodeExpires)+' 到期':(item.CodeExpires?'取件码已过期':'未启用取件码')
+    find('.copy').onclick=()=>{
+      const range=document.createRange()
+      range.selectNodeContents(find('a'))
+      window.getSelection().removeAllRanges()
+      window.getSelection().addRange(range)
+      find('.copy').textContent=document.execCommand('copy')?'已复制':'请手动复制'
+    }
+    find('.remove').onclick=async()=>{
+      if(!confirm('删除「'+item.Name+'」并立即撤销分享？'))return
+      try{await request('/files'+path,{method:'DELETE'});await refresh()}
+      catch(e){statusBox.textContent=e.message}
+    }
+    list.appendChild(card)
+  }
+}
+get('form').onsubmit=async e=>{
+  e.preventDefault()
+  const data=file.files[0]
+  if(data.size>100*1024*1024){statusBox.textContent='文件超过 100 MiB';return}
+  get('#send').disabled=true
+  statusBox.textContent='正在上传…'
+  try{
+    const params=new URLSearchParams({name:data.name,ttl:get('select').value,code:get('input[type=checkbox]').checked?'on':'off'})
+    await request('/files?'+params,{method:'PUT',body:data})
+    file.value=''
+    statusBox.textContent='上传成功'
+    await refresh()
+  }catch(e){statusBox.textContent=e.message}
+  finally{get('#send').disabled=false}
+}
+refresh().catch(e=>statusBox.textContent=e.message)
+</script>
+</body></html>

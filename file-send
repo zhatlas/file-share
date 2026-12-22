@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+import argparse
+import base64
+import hashlib
+import http.client
+import json
+import os
+import shlex
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlencode
+
+config_dir = Path("/etc/file-share")
+password_file = config_dir / "password"
+parser = argparse.ArgumentParser(description="上传单个文件到 File Share")
+parser.add_argument("file")
+parser.add_argument("--ttl", choices=("1h", "24h", "7d"), default="24h")
+parser.add_argument("--no-code", action="store_true")
+parser.add_argument("--stdin-size", type=int, help=argparse.SUPPRESS)
+args = parser.parse_args()
+path = Path(args.file)
+size = args.stdin_size
+if size is None:
+    if not path.is_file() or path.stat().st_size > 100 * 1024**2:
+        parser.error("请选择不超过 100 MiB 的普通文件")
+    size = path.stat().st_size
+    if not password_file.exists():
+        target = os.environ.get("FILE_SHARE_SSH")
+        if not target:
+            parser.error("请设置 FILE_SHARE_SSH 为服务器的 SSH 别名或 user@host")
+        cmd = ["/usr/local/bin/file-send", "--stdin-size", str(size), "--ttl", args.ttl]
+        if args.no_code:
+            cmd.append("--no-code")
+        cmd.extend(["--", path.name])
+        with path.open("rb") as source:
+            sys.exit(subprocess.call(["ssh", "-T", "--", target,
+                                      " ".join(map(shlex.quote, cmd))], stdin=source))
+
+
+def chunks(source, digest, remaining):
+    while remaining:
+        block = source.read(min(65536, remaining))
+        if not block:
+            sys.exit("上传中断，文件长度不足")
+        remaining -= len(block)
+        digest.update(block)
+        yield block
+
+
+def date(seconds):
+    return datetime.fromtimestamp(seconds).astimezone().strftime("%Y-%m-%d %H:%M:%S %z")
+
+
+query = urlencode({"name": path.name, "ttl": args.ttl, "code": "off" if args.no_code else "on"})
+auth = base64.b64encode(b"admin:" + password_file.read_bytes().strip()).decode()
+config = json.loads((config_dir / "config.json").read_text(encoding="utf-8"))
+client = http.client.HTTPConnection(config["admin_addr"], timeout=300)
+digest = hashlib.sha256()
+with sys.stdin.buffer if args.stdin_size is not None else path.open("rb") as source:
+    client.request("PUT", "/files?" + query, chunks(source, digest, size),
+                   {"Authorization": "Basic " + auth, "Content-Length": str(size)})
+response = client.getresponse()
+if response.status != 200:
+    sys.exit(response.read().decode())
+item = json.load(response)
+if item["SHA256"] != digest.hexdigest():
+    sys.exit("上传校验失败")
+print(f'{item["Name"]}  {item["Size"]} 字节')
+print(f'链接    {item["URL"]}')
+print(f'到期    {date(item["Expires"])}')
+if item["Code"]:
+    print(f'取件码  {item["Code"]}  有效至 {date(item["CodeExpires"])}')
+print(f'SHA-256 {item["SHA256"]}')
