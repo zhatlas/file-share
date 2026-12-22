@@ -497,7 +497,7 @@ func (s *service) public() http.Handler {
 	mux.HandleFunc("GET /{token}", s.download)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		headers(w)
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'sha256-caBBB0wSi5HjdOi1VaaVbSRHI6L6Ggqy+A11XiqmrbI='; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
 		if r.URL.Path == "/" || r.URL.Path == "/pickup" {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		}

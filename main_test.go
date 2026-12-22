@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -90,6 +91,18 @@ func upload(t *testing.T, s *service, query string) share {
 		t.Fatal(w.Code, w.Body)
 	}
 	return f
+}
+
+func TestPickupErrorScript(t *testing.T) {
+	w := call(testService(t).public(), "POST", "/pickup", "code=abcd")
+	match := regexp.MustCompile(`(?s)<script>(.*?)</script>`).FindStringSubmatch(w.Body.String())
+	if w.Code != 404 || match == nil || !strings.Contains(match[1], "addEventListener('input'") {
+		t.Fatal("missing input handler on pickup error")
+	}
+	sum := sha256.Sum256([]byte(match[1]))
+	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "script-src 'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'") {
+		t.Fatal("pickup error script blocked by Content-Security-Policy")
+	}
 }
 
 func TestShare(t *testing.T) {

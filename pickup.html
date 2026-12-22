@@ -27,7 +27,14 @@ p{color:#a3311e;margin:10px 0 0}
 <form action="/pickup" method="post">
 <label for="code">请输入 4 位小写字母取件码</label>
 <input id="code" name="code" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" pattern="[a-z]{4}" maxlength="4" required>
-{{if .}}<p role="alert">{{.}}</p>{{end}}
+{{if .}}
+<p id="error" role="alert">{{.}}</p>
+<script>
+document.getElementById('code').addEventListener('input', () => {
+  document.getElementById('error').remove()
+}, {once: true})
+</script>
+{{end}}
 <button type="submit">下载文件</button>
 </form>
 </main></body>
